@@ -1,6 +1,5 @@
 target/
 build/
-.gradle/
 *.class
 *.iml
 .idea/
