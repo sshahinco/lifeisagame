@@ -97,7 +97,7 @@ return liveNeighbors == 3;
 
 ## Running
 
-### Shell aliases (recommended)
+### Shell aliases
 
 All commands are defined in `util/conway.sh`. You must be in the `conway` project directory before sourcing.
 
