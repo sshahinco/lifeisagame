@@ -13,7 +13,7 @@ class GenerationTest {
 
     private final RuleEngine engine = new RuleEngine();
 
-    // ── randomize ────────────────────────────────────────────────────────────
+    // Randomize 
 
     @Test
     void randomize_zeroDensity_returnsEmpty() {
@@ -38,7 +38,7 @@ class GenerationTest {
         }
     }
 
-    // ── neighbor counting ────────────────────────────────────────────────────
+    // Neighbor counting
 
     @Test
     void noNeighbors_whenCellsIsEmpty() {
@@ -46,7 +46,7 @@ class GenerationTest {
     }
 
     @Test
-    void countsAllEightNeighbors() {
+    void countsAllEightNeighbors_doesNotCountSameCell() {
         Set<Cell> cells = Set.of(
             new Cell(1, 1), new Cell(1, 2), new Cell(1, 3),
             new Cell(2, 1),                 new Cell(2, 3),
@@ -61,7 +61,7 @@ class GenerationTest {
         assertEquals(2, Generation.liveNeighborCount(cells, 0, 1));
     }
 
-    // ── generation stepping ──────────────────────────────────────────────────
+    // Generation stepping 
 
     @Test
     void blinkerOscillates() {

@@ -9,14 +9,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class StabilityDetectorTest {
 
-    // ── empty / trivial ──────────────────────────────────────────────────────
+    // Empty / trivial
 
     @Test
     void emptyCells_notStable() {
         assertFalse(StabilityDetector.isStable(Set.of()));
     }
 
-    // ── still lifes ──────────────────────────────────────────────────────────
+    // Still lifes
 
     @Test
     void block_isStable() {
@@ -29,7 +29,7 @@ class StabilityDetectorTest {
 
     @Test
     void block_isStable_atArbitraryPosition() {
-        // Same block shifted far from origin — normalisation must handle this
+        // Same block shifted far from origin, normalisation must handle this
         Set<Cell> block = Set.of(
             new Cell(100, 200), new Cell(100, 201),
             new Cell(101, 200), new Cell(101, 201)
@@ -67,7 +67,7 @@ class StabilityDetectorTest {
         assertTrue(StabilityDetector.isStable(boat));
     }
 
-    // ── oscillators ──────────────────────────────────────────────────────────
+    // Oscillators
 
     @Test
     void blinkerHorizontal_isStable() {
@@ -96,7 +96,7 @@ class StabilityDetectorTest {
         assertTrue(StabilityDetector.isStable(beacon));
     }
 
-    // ── multiple clusters ────────────────────────────────────────────────────
+    // Multiple clusters
 
     @Test
     void twoBlocks_bothStable() {
@@ -130,7 +130,7 @@ class StabilityDetectorTest {
         assertFalse(StabilityDetector.isStable(cells));
     }
 
-    // ── unknown / active patterns ────────────────────────────────────────────
+    // Unknown / active patterns
 
     @Test
     void singleCell_notStable() {
@@ -139,7 +139,7 @@ class StabilityDetectorTest {
 
     @Test
     void glider_notStable() {
-        // Standard glider — a moving pattern, not in the library
+        // Standard glider: a moving pattern, not in the library
         Set<Cell> glider = Set.of(
             new Cell(0, 1),
             new Cell(1, 2),

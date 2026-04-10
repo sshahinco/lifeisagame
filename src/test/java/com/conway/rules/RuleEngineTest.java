@@ -8,7 +8,7 @@ class RuleEngineTest {
 
     private final RuleEngine engine = new RuleEngine();
 
-    // ── underpopulation (rule 1) ─────────────────────────────────────────────
+    // Underpopulation (rule 1)
 
     @Test
     void liveCellWith0Neighbours_dies() {
@@ -20,7 +20,7 @@ class RuleEngineTest {
         assertFalse(engine.apply(true, 1));
     }
 
-    // ── survival (rule 2) ────────────────────────────────────────────────────
+    // Survival (rule 2)
 
     @Test
     void liveCellWith2Neighbours_survives() {
@@ -32,7 +32,7 @@ class RuleEngineTest {
         assertTrue(engine.apply(true, 3));
     }
 
-    // ── overpopulation (rule 3) ──────────────────────────────────────────────
+    // Overpopulation (rule 3)
 
     @Test
     void liveCellWith4Neighbours_dies() {
@@ -44,7 +44,7 @@ class RuleEngineTest {
         assertFalse(engine.apply(true, 8));
     }
 
-    // ── reproduction (rule 4) ────────────────────────────────────────────────
+    // Reproduction (rule 4)
 
     @Test
     void deadCellWith3Neighbours_becomesAlive() {

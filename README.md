@@ -20,7 +20,7 @@
   - [Iteration 5 — Collapsed Rule Evaluation](#iteration-5--collapsed-rule-evaluation)
   - [Iteration 6 — Swing UI](#iteration-6--swing-ui)
   - [Iteration 7 — Stability Detection (Attempted, Removed)](#iteration-7--stability-detection-attempted-removed)
-  - [Iteration 8 — Pattern-Recognition Stability Detector](#iteration-8--pattern-recognition-stability-detector)
+  - [Iteration 8 — Sherief's Post-Boat-Clarity Solution — Pattern-Recognition Stability Detector](#iteration-8--shereifs-post-boat-clarity-solution--pattern-recognition-stability-detector)
   - [Iteration 9 — Stability Detector Performance Characterisation](#iteration-9--stability-detector-performance-characterisation)
   - [Iteration 10 — Pattern Library Corrections and Extinction Detection](#iteration-10--pattern-library-corrections-and-extinction-detection)
   - [Iteration 11 — Rules Package Cleanup and POM Hygiene](#iteration-11--rules-package-cleanup-and-pom-hygiene)
@@ -39,9 +39,7 @@
 
 ## Overview
 
-Conway's Game of Life is a zero-player cellular automaton devised by mathematician John Conway in 1970. A grid of cells evolves generation by generation according to four deterministic rules based solely on each cell's live neighbour count — no randomness, no input after the initial seed.
-
-This implementation is a Java 25 Swing application. The simulation runs on an infinite sparse grid — only live cells are stored, so memory scales with population, not board size. Each generation is computed in parallel using a `ForkJoinPool`. The UI detects when all patterns have stabilised or gone extinct and surfaces that to the user with an overlay message.
+This implementation is a Java 25 Swing application. The simulation runs on an infinite sparse grid, only live cells are stored, so memory scales with population, not board size. Each generation is computed in parallel using a `ForkJoinPool`. The UI detects when all patterns have stabilised or gone extinct and surfaces that to the user with an overlay message.
 
 ### How It Works
 
@@ -51,7 +49,7 @@ This implementation is a Java 25 Swing application. The simulation runs on an in
    - Collect every live cell plus all their neighbours as candidates.
    - For each candidate, count its live neighbours and apply the Conway rules.
    - Return the set of survivors and newborns.
-4. After each step, `StabilityDetector.isStable()` checks whether every cluster of live cells matches a known pattern from `PatternLibrary`. PatternLibrary is a library created to check for patterns that repeat, whether they are still or oscillating (Glider patterns ignored by design, the explanation is shown later) If all clusters match, or all cells have died, the simulation stops and displays a message.
+4. After each step, `StabilityDetector.isStable()` checks whether every cluster of live cells matches a known pattern from `PatternLibrary`. `PatternLibrary` is a library created to check for patterns that repeat, whether they are still or oscillating (Glider patterns ignored by design, the explanation is shown later) If all clusters match, or all cells have died, the simulation stops and displays a message.
 
 ### Project Structure
 
@@ -99,76 +97,42 @@ return liveNeighbors == 3;
 
 ## Running
 
-All commands are defined in `conway.sh`. You must be in the `conway` project directory before sourcing.
+### Shell aliases (recommended)
+
+All commands are defined in `util/conway.sh`. You must be in the `conway` project directory before sourcing.
 
 ```bash
 cd /path/to/conway
 source util/conway.sh
 ```
 
-To make them permanent, add both lines to your `~/.zshrc`:
----
-
-### Running/Setup
-
-Installs Java 25 (Amazon Corretto via SDKMAN) and Maven (via Homebrew). Run once on a new machine.
-
-```
-conwaySetup
-```
-
-Installs SDKMAN if not already present, then installs Corretto 25.0.2 and Maven. This matches the toolchain the project was developed with.
+| Alias | What it does |
+|-------|-------------|
+| `conwaySetup` | Installs Java 25 (Corretto via SDKMAN) and Maven (via Homebrew). Run once on a new machine. |
+| `conwayPlay` | Builds and launches the Swing UI. Runs `conwaySetup` automatically if Java or Maven are missing. |
+| `conwayTest` | Runs the full unit test suite. |
+| `conwayBenchmark` | Runs all JMH benchmarks and writes results to `util/benchmark.json`. |
+| `conwayBenchmarkSave` | Same as above, then prints a Markdown table to stdout. |
 
 ---
 
-### conwayPlay
+### Without the script
 
-Builds the project and launches the Swing UI.
+If sourcing the script doesn't work, use Maven directly. Requires Java 25 and Maven on your `PATH`.
 
-```
-conwayPlay
-```
-
-If `java` or `mvn` are not found, `conwaySetup` runs automatically first. Compiles all source, packages a fat JAR at `target/conway.jar`, then runs it. Press **Start** to begin, **Stop** to reset.
-
----
-
-### conwayTest
-
-Runs the full unit test suite.
-
-```
-conwayTest
+**Run the game**
+```bash
+mvn package -DskipTests -q && java -jar target/conway.jar
 ```
 
-Covers `Generation` (neighbour counting, step correctness, immutability), `RuleEngine` (all four Conway rule paths), and `StabilityDetector` (still lifes, oscillators, multi-cluster grids, known non-stable patterns).
-
----
-
-### conwayBenchmark
-
-Runs all JMH benchmarks and writes results to `benchmark.json`.
-
-```
-conwayBenchmark
+**Run tests**
+```bash
+mvn test
 ```
 
-| Benchmark class | What it measures |
-|-----------------|-----------------|
-| `GridBenchmark` | `Generation.step()` at cell counts 50, 200, 500 |
-| `RuleEngineBenchmark` | `RuleEngine.apply()` for each of the four rule paths |
-| `StabilityDetectorBenchmark` | `StabilityDetector.isStable()` under stable and unstable grids at cluster counts 5, 20, 50 |
-
-Each benchmark runs with 3 forked JVMs, 5 warmup iterations, and 10 measurement iterations per fork.
-
----
-
-### conwayBenchmarkSave
-
-Runs all benchmarks and prints a Markdown table to stdout ready to paste into `benchmark.md`.
-
-```
-conwayBenchmarkSave
+**Run benchmarks**
+```bash
+mvn verify -P benchmark -DskipTests
 ```
 
 ---
@@ -206,22 +170,15 @@ Get a minimal, correct, runnable simulation with a clean enough structure to gro
 
 #### Why These Decisions
 
-**`Rule` as a `@FunctionalInterface`** — each rule is a small independent predicate. Lambdas, zero boilerplate.
+**`Rule` as a `@FunctionalInterface`**: Each rule is a small independent predicate. Lambdas, zero boilerplate.
 
-**`RuleEngine` as a chain** — keeps rule logic out of the engine. The list structure also naturally extends to parallel evaluation in a later iteration.
+**`RuleEngine` as a chain**: Keeps rule logic out of the engine. The list structure also naturally extends to parallel evaluation in a later iteration.
 
-**Separate `ConwayRule` factory** — each rule is an independent object, individually testable and swappable.
+**Separate `ConwayRule` factory**: Each rule is an independent object, individually testable and swappable.
 
-**Toroidal edges on `Grid`** — hard edges create artificial wall behaviour. Wrapping simulates a larger unbounded space and produces cleaner, more canonical patterns.
+**Toroidal edges on `Grid`**: Hard edges create artificial wall behaviour. Wrapping simulates a larger unbounded space and produces cleaner, more canonical patterns.
 
-**Fat JAR via `maven-assembly-plugin`** — no frameworks, no containers. Just `java -jar conway.jar`.
-
-#### Open Questions
-
-- `Cell` as an enum carries overhead for a sparse coordinate model.
-- `countAlive()` iterates the full grid every render cycle — O(n²).
-- Toroidal wrapping is right for iteration 1 but infinite grid removes the need for it entirely.
-- `while` loop in `Game.run()` blocks the thread; `ScheduledExecutorService` would be cleaner.
+**Fat JAR via `maven-assembly-plugin`**: No frameworks, no containers. Just `java -jar conway.jar`.
 
 ---
 
@@ -235,23 +192,23 @@ Make performance measurable and trackable across iterations so regressions are c
 | File | Responsibility |
 |------|---------------|
 | `BenchmarkRunner.java` | Entry point for the benchmark JAR; delegates to `org.openjdk.jmh.Main` |
-| `benchmark.md` | Per-iteration results log — one table per iteration for cross-iteration comparison |
+| `benchmark.md` | Per-iteration results log. One table per iteration for cross-iteration comparison |
 | `benchmark-md-converter.py` | Reads JMH JSON output and emits a Markdown table |
 
 #### Why These Decisions
 
-**JMH over `System.nanoTime()`** — raw timing loops are unreliable in Java. The JIT may eliminate dead code or not have warmed up. JMH handles warmup phases, dead-code prevention, forked JVM processes, and statistical reporting. It is the standard tool used by the JDK team.
+**JMH over `System.nanoTime()`**: Raw timing loops are unreliable in Java. The JIT may eliminate dead code or not have warmed up. JMH handles warmup phases, dead-code prevention, forked JVM processes, and statistical reporting. It is the standard tool used by the JDK team.
 
 **Maven profile for benchmarks** — JMH adds ~3 MB of dependencies. Keeping it behind `-P benchmark` means `mvn package` stays lean. The benchmark JAR is produced separately.
 
-**`benchmark.md` as a flat log** — version-controlled, human-readable, no tooling required. Regressions are immediately visible via `git diff`.
+**`benchmark.md` as a flat log**: Version-controlled, human-readable, no tooling required. Regressions are immediately visible via `git diff`.
 
 ---
 
 ### Iteration 3 — Infinite Grid
 
 #### Goal
-Replace the fixed `Grid` with a sparse coordinate model — only live cells stored, giving a truly infinite plane.
+Replace the fixed `Grid` with a sparse coordinate model, only live cells stored, giving a truly infinite plane.
 
 #### What We Built
 
@@ -273,7 +230,7 @@ On an infinite grid, there is no grid. The game state *is* the set of live cells
 | 1 | `Cell[][]` | ~50 | 6.225 µs/op |
 | 3 | `Set<Cell>` | 50 | 51.057 µs/op |
 
-Iteration 3 is ~8× slower. `Cell[][]` is contiguous memory with O(1) array indexing. `Set<Cell>` lookups involve hashing and potential collision probing on every neighbour check (8 per candidate), plus object allocation pressure on the GC. The regression is the cost of correctness — the sparse model is the right model.
+Iteration 3 is ~8× slower. `Cell[][]` is contiguous memory with O(1) array indexing. `Set<Cell>` lookups involve hashing and potential collision probing on every neighbour check (8 per candidate), plus object allocation pressure on the GC. The regression is the cost of correctness as the sparse model is the right model.
 
 ---
 
@@ -299,7 +256,7 @@ return candidates(current)
 
 #### Why This Is Safe
 
-`current` is never mutated during `step()` — all threads read the same frozen snapshot. Each candidate's next state depends only on its neighbours in `current`. `Collectors.toSet()` handles merging safely. The batch guarantee is preserved.
+`current` is never mutated during `step()`, all threads read the same frozen snapshot. Each candidate's next state depends only on its neighbours in `current`. `Collectors.toSet()` handles merging safely. The batch guarantee is preserved.
 
 #### Performance: Iteration 3 vs Iteration 4
 
@@ -321,13 +278,13 @@ Eliminate per-candidate rule chain overhead by replacing the loop with a direct 
 #### What Changed
 
 ```java
-// Before — loop over List<Rule>
+// Before: loop over List<Rule>
 for (Rule rule : rules) {
     Boolean result = rule.apply(alive, liveNeighbors);
     if (result != null) return result;
 }
 
-// After — two lines
+// After
 if (alive) return liveNeighbors == 2 || liveNeighbors == 3;
 return liveNeighbors == 3;
 ```
@@ -374,7 +331,7 @@ With a graphical UI, "rows" and "cols" are backend grid terms that don't match w
 Detect when the simulation has stabilised and surface that to the user.
 
 #### Attempt 1 — Hash Comparison
-Rolling window of 20 state hashes. Failed: `HashSet.hashCode()` is the sum of element hashes — two different configurations can produce the same sum, causing false positives.
+Rolling window of 20 state hashes. Failed: `HashSet.hashCode()` is the sum of element hashes, two different configurations can produce the same sum, causing false positives.
 
 #### Attempt 2 — Full Set Equality
 Stored actual `Set<Cell>` copies and used `Set.equals()`. Failed: requires the entire global state to repeat. Gliders travel indefinitely, so the global set never repeats as long as one is alive.
@@ -384,7 +341,7 @@ The mismatch between "visually stable" and "mathematically stable" cannot be bri
 
 ---
 
-### Iteration 8 — Pattern-Recognition Stability Detector
+### Iteration 8 — Sherief's Post-Boat-Clarity Solution — Pattern-Recognition Stability Detector
 
 #### Goal
 Implement stability detection correctly by recognising individual clusters against a library of known patterns.
@@ -401,11 +358,11 @@ A glider is not stable. It travels indefinitely and never comes to rest. Includi
 
 #### The Pattern Library
 Still lifes (period 1): block, beehive, loaf, boat, tub, pond, ship.
-Oscillators (period 2): blinker, toad, beacon — both phases each.
+Oscillators (period 2): blinker, toad, beacon, both phases each.
 
 ---
 
-### Iteration 9 — Stability Detector Performance Characterisation
+### Iteration 9 — Stability Detector Performance
 
 #### Goal
 Quantify the actual cost of `StabilityDetector.isStable()` under stable and unstable grids.
@@ -450,13 +407,13 @@ Remove abstractions that were never justified by the problem, and tidy up struct
 
 **POM:** removed duplicate `<release>25</release>` entries; deleted stale `dependency-reduced-pom.xml`.
 
-**PatternLibrary:** changed `List<Set<Cell>>` to `Set<Set<Cell>>` — `.contains()` is now O(1) instead of O(n). This change immediately surfaced a pre-existing duplicate loaf entry that was masking a missing rotation. Both were corrected.
+**PatternLibrary:** changed `List<Set<Cell>>` to `Set<Set<Cell>>`. `.contains()` is now O(1) instead of O(n). This change immediately surfaced a pre-existing duplicate loaf entry that was masking a missing rotation. Both were corrected.
 
 #### Why the Rule Abstraction Was Wrong
 
-`Rule` was a `@FunctionalInterface` returning nullable `Boolean` — `null` meant "pass to the next rule." `ConwayRule` built four lambdas and wired them into `RuleEngine` via `addRule()`. By iteration 5, `apply()` had been rewritten to hardcode the two boolean expressions, making the entire chain dead code.
+`Rule` was a `@FunctionalInterface` returning nullable `Boolean`. `null` meant "pass to the next rule." `ConwayRule` built four lambdas and wired them into `RuleEngine` via `addRule()`. By iteration 5, `apply()` had been rewritten to hardcode the two boolean expressions, making the entire chain dead code.
 
-Conway is a deterministic game with four fixed rules that are mathematically equivalent to two comparisons. The rules are not a variable. Abstracting something with one implementation that will never have a second is not design — it is speculative engineering. `RuleEngine` is a class that knows the Conway rules. That is all it has ever been.
+Conway is a deterministic game with four fixed rules that are mathematically equivalent to two comparisons. The rules are not a variable. Abstracting something with one implementation that will never have a second is not design, it is speculative engineering. `RuleEngine` is a class that knows the Conway rules. That is all it has ever been.
 
 #### Benchmark Methodology Change
 
@@ -467,7 +424,7 @@ All benchmark classes updated from `@Fork(1)` / 5 measurement iterations to `@Fo
 ### Iteration 12 — Code Quality Pass
 
 #### Goal
-Address correctness and clarity issues identified in a lead-engineer review: a crash vector in the UI, an unconditional parallel overhead at small populations, wrong visibility on an internal method, an unenforceable test, and a missing `final` on a sealed class.
+An unconditional parallel overhead at small populations, wrong visibility on an internal method, an unenforceable test, and a missing `final` on a sealed class.
 
 #### What Changed
 
@@ -496,7 +453,7 @@ This method is an internal implementation detail of `step()`. Making it `public`
 
 **`GenerationTest.stepDoesNotMutateInput` — real mutability check**
 
-The input was constructed with `Set.of()`, which is already unmodifiable — any mutation attempt would throw before the assertion was reached. Changed to `new HashSet<>(List.of(...))` so the test actually enforces the contract.
+The input was constructed with `Set.of()`, which is already unmodifiable, any mutation attempt would throw before the assertion was reached. Changed to `new HashSet<>(List.of(...))` so the test actually enforces the contract.
 
 **`RuleEngine` — marked `final`**
 
@@ -504,7 +461,7 @@ Stateless, no extension point intended. `final` communicates this to the reader 
 
 #### Benchmark: Iteration 11 vs Iteration 12
 
-The threshold cut-off is 100 candidates. With 50 live cells, a typical Conway grid generates ~200–350 candidates depending on clustering — already above the threshold. All three benchmarked sizes remain on the parallel path, so there is no measurable improvement at these cell counts. The numbers are stable within noise.
+The threshold cut-off is 100 candidates. With 50 live cells, a typical Conway grid generates ~200–350 candidates depending on clustering which already above the threshold. All three benchmarked sizes remain on the parallel path, so there is no measurable improvement at these cell counts. The numbers are stable within noise.
 
 | cellCount | Iteration 11 | Iteration 12 | Delta |
 |-----------|-------------|-------------|-------|
@@ -512,7 +469,7 @@ The threshold cut-off is 100 candidates. With 50 live cells, a typical Conway gr
 | 200 | 143.122 µs | 141.693 µs | −1% (noise) |
 | 500 | 367.866 µs | 397.486 µs | +8% (noise) |
 
-No regression, no gain — the parallel path is unchanged for populations this size. The threshold eliminates ForkJoinPool overhead only at very sparse populations (fewer than ~11 isolated live cells), which the benchmarks do not cover. This is a correctness fix — unconditional parallelism was the wrong default — not a performance optimisation.
+No regression, no gain. The parallel path is unchanged for populations this size. The threshold eliminates ForkJoinPool overhead only at very sparse populations (fewer than ~11 isolated live cells), which the benchmarks do not cover. This is a correctness fix. Unconditional parallelism was the wrong default thus not a performance optimisation.
 
 ---
 
